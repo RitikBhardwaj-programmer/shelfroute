@@ -98,6 +98,14 @@ function App() {
       .map((r) => ({ ...r, tonnesQ: qty * 10 }));
   }, [model, origin, tonnes, temp, delay, params]);
 
+  // Best market for today, tomorrow and the day after, for "what if I wait?".
+  const byDay = useMemo(() => {
+    const qty = Number(tonnes);
+    if (!model || !origin || !(qty > 0 && params.truckTonnes > 0 && params.speedKmph > 0)) return [];
+    return [0, 24, 48].map((delayHours) =>
+      recommend(rankMarkets({ markets: model.markets, origin, tonnes: qty, tempC: Number(temp), delayHours, today: model.today }, params)));
+  }, [model, origin, tonnes, temp, params]);
+
   const best = recommend(ranked);
   const nearest = ranked.length ? ranked.reduce((a, b) => (b.km < a.km ? b : a)) : null;
 
@@ -143,7 +151,7 @@ function App() {
           {staleDays > 2 && <p className="farmer card" role="status">{t.old(dayLabel(model.today), staleDays)}</p>}
           <Farmer
             lang={lang} model={model} place={place} choosePlace={choose} tonnes={tonnes} setTonnes={setTonnes}
-            delay={delay} setDelay={setDelay} best={best} nearest={nearest} truckKg={params.truckTonnes * 1000} share={share}
+            delay={delay} setDelay={setDelay} best={best} nearest={nearest} truckKg={params.truckTonnes * 1000} share={share} ranked={ranked} byDay={byDay} temp={temp}
           />
         </>
       ) : (

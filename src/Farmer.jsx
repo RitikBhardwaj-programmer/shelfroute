@@ -3,6 +3,7 @@ import { CRATE_KG, converse, needsAI, parseCount, parseQuestion, reply } from ".
 import { rupees } from "./charts.jsx";
 import { hush, speak } from "./speech.js";
 import VoiceBars from "./VoiceBars.jsx";
+import { buildFacts, grounded, isOpen } from "./chat.js";
 
 const T = {
   hi: {
@@ -48,7 +49,23 @@ async function understand(text, places, awaiting) {
   }
 }
 
-export default function Farmer({ lang, model, place, choosePlace, tonnes, setTonnes, delay, setDelay, best, nearest, truckKg, share }) {
+// Gemini's answer to an open question, or null so the set reply is used.
+async function askChat(question, facts, history, lang) {
+  try {
+    const r = await fetch("./api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ question, facts, history, lang }),
+      signal: AbortSignal.timeout(11000),
+    });
+    const { answer } = r.ok ? await r.json() : {};
+    return answer && grounded(answer, facts) ? answer : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function Farmer({ ranked, byDay, temp, lang, model, place, choosePlace, tonnes, setTonnes, delay, setDelay, best, nearest, truckKg, share }) {
   const t = T[lang];
   const [phase, setPhase] = useState("idle"); // starting, listening, thinking, speaking
   const [heard, setHeard] = useState("");
@@ -63,6 +80,9 @@ export default function Farmer({ lang, model, place, choosePlace, tonnes, setTon
   const awaiting = useRef(undefined);
   const listenRef = useRef(null);
   const turnId = useRef(0); // a newer turn or Stop cancels the one in progress
+  const [open, setOpen] = useState(null); // an open question waiting for the new figures
+  const history = useRef([]);
+  const remember = (who, text) => (history.current = [...history.current, { who, text: text.slice(0, 300) }].slice(-6));
   const resume = () => talk.current && listenRef.current();
   const setTalk = (on) => { talk.current = on; setTalking(on); };
   const closeMic = () => {
@@ -72,6 +92,7 @@ export default function Farmer({ lang, model, place, choosePlace, tonnes, setTon
   };
   const say = (words, then = resume) => {
     closeMic(); // or it hears the app's own voice
+    remember("app", words);
     setSaid(words);
     setPhase("speaking");
     speak(words, lang, () => { setPhase("idle"); then?.(); });
@@ -88,6 +109,19 @@ export default function Farmer({ lang, model, place, choosePlace, tonnes, setTon
       setPending(false);
     }
   }, [pending, answer, lang]);
+  // Runs after the screen has the farmer's latest district, crates and day.
+  useEffect(() => {
+    if (!open) return;
+    setOpen(null);
+    const facts = buildFacts({
+      district, state, crates, delay: Number(delay), temp, ranked, best, nearest, byDay, told: known.current,
+    });
+    askChat(open.text, facts, history.current, lang).then((words) => {
+      if (open.id !== turnId.current) return;
+      remember("farmer", open.text);
+      say(words ?? open.fallback ?? answer);
+    });
+  }, [open]);
   useEffect(() => () => { talk.current = false; turnId.current++; closeMic(); hush(); }, []);
 
   const handle = async (text) => {
@@ -111,8 +145,13 @@ export default function Farmer({ lang, model, place, choosePlace, tonnes, setTon
     known.current = turn.known;
     awaiting.current = turn.awaiting;
     const question = turn.awaiting === "key" ? t.askKey : turn.awaiting === "kg" ? t.askKg : "";
-    if (turn.kind === "answer") return setPending(true);
     if (turn.kind === "stop") { setTalk(false); return say(t.bye, undefined); }
+    if (turn.kind === "missed" || isOpen(text)) {
+      const fallback = turn.kind === "answer" ? null : turn.kind === "missed" ? (question ? `${t.again} ${question}` : t.missed) : question || t.hello;
+      return setOpen({ text, id: mine, fallback });
+    }
+    remember("farmer", text);
+    if (turn.kind === "answer") return setPending(true);
     if (turn.kind === "hello") return say(question ? `${t.hello.split(/[।.]/)[0]}. ${question}` : t.hello);
     if (turn.kind === "missed") return say(question ? `${t.again} ${question}` : t.missed);
     say(question);
