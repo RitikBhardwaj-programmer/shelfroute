@@ -64,6 +64,17 @@ export function parseCount(text) {
 
 const STOP = /(^|\s)(बस|रुको|रुकिए|बंद|धन्यवाद|शुक्रिया|stop|bas|thanks|thank you)(\s|$|।|\.)/i;
 
+// Whether to ask Gemini. Short replies the rules already understand are answered
+// at once, and a bare count ("25") stays crates instead of being read as kilos.
+export function needsAI(text, local, awaiting) {
+  if (STOP.test(String(text).trim())) return false;
+  if (awaiting === "kg" && (local.kg || parseCount(text))) return false;
+  if ((awaiting === "key" && local.key) || (local.key && local.kg)) return false;
+  const short = String(text).trim().split(/\s+/).length <= 5;
+  const delayOnly = local.delayHours !== undefined && !local.kg;
+  return !(short && (local.key || delayOnly || intent(text) === "hello"));
+}
+
 // One conversation turn. `known` is what the farmer has told us so far and
 // `awaiting` is the detail we just asked for ("key", "kg" or undefined).
 export function converse({ known, awaiting, found, text }) {

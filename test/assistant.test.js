@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { converse, intent, parseCount, parseQuestion, reply } from "../src/assistant.js";
+import { converse, intent, needsAI, parseCount, parseQuestion, reply } from "../src/assistant.js";
 
 const places = ["Karnataka|Kolar", "Karnataka|Bengaluru", "Karnataka|Bengaluru Rural", "Maharashtra|Nashik"];
 
@@ -56,6 +56,20 @@ describe("conversation", () => {
     expect(parseCount("बीस")).toBe(20);
     expect(parseCount("२५ हैं")).toBe(25);
     expect(parseCount("पता नहीं")).toBeUndefined();
+  });
+});
+
+describe("needsAI", () => {
+  const need = (text, awaiting) => needsAI(text, parseQuestion(text, places), awaiting);
+  it("answers short replies from the rules", () => {
+    for (const [text, awaiting] of [["25 हैं", "kg"], ["कोलार", "key"], ["बस"], ["और कल भेजूँ तो?"], ["kolar se bees crate kal"]]) {
+      expect(need(text, awaiting), text).toBe(false);
+    }
+  });
+  it("asks Gemini when the rules miss something", () => {
+    expect(need("I am near Ooty with 40 boxes, sending tomorrow")).toBe(true);
+    expect(need("ऊटी", "key")).toBe(true);
+    expect(need("40 boxes from Ooty")).toBe(true);
   });
 });
 

@@ -58,6 +58,7 @@ Question: ${JSON.stringify(text)}`;
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0,
+          thinkingConfig: { thinkingLevel: "LOW" }, // extraction only; thinking made short replies time out
           maxOutputTokens: 1024,
           responseMimeType: "application/json",
           responseSchema: {

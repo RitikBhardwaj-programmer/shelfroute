@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { CRATE_KG, converse, parseCount, parseQuestion, reply } from "./assistant.js";
+import { CRATE_KG, converse, needsAI, parseCount, parseQuestion, reply } from "./assistant.js";
 import { rupees } from "./charts.jsx";
 import { hush, speak } from "./speech.js";
 import VoiceBars from "./VoiceBars.jsx";
@@ -25,8 +25,9 @@ const T = {
 
 
 // Gemini understands free-form questions; the built-in rules are the fallback.
-async function understand(text, places) {
+async function understand(text, places, awaiting) {
   const local = parseQuestion(text, places);
+  if (!needsAI(text, local, awaiting)) return local;
   try {
     const r = await fetch("./api/ask", {
       method: "POST",
@@ -36,11 +37,12 @@ async function understand(text, places) {
     });
     if (!r.ok) return local;
     const ai = await r.json();
-    const out = { ...local };
+    const out = {};
     if (places.includes(ai.key)) out.key = ai.key;
     if (ai.kg > 0 && ai.kg <= 100000) out.kg = ai.kg;
     if ([0, 24, 48].includes(ai.delayHours)) out.delayHours = ai.delayHours;
-    return out;
+    // What the rules read directly from the words wins over the model.
+    return { ...out, ...local };
   } catch {
     return local;
   }
@@ -95,7 +97,7 @@ export default function Farmer({ lang, model, place, choosePlace, tonnes, setTon
     const mine = ++turnId.current;
     setPhase("thinking");
     const places = Object.entries(model.states).flatMap(([s, ds]) => ds.map((d) => `${s}|${d}`));
-    const found = await understand(text, places);
+    const found = await understand(text, places, awaiting.current);
     if (mine !== turnId.current) return;
     if (!found.kg && awaiting.current === "kg") {
       const n = parseCount(text);
