@@ -1,0 +1,15 @@
+{
+  "lots": 3120,
+  "days": 52,
+  "from": "2026-10-29",
+  "to": "2026-12-19",
+  "startDistricts": 60,
+  "pickDidNotReport": 875,
+  "lotTonnes": 3,
+  "temperatureC": 28,
+  "meanGainPerTonne": 10562,
+  "medianGainPerTonne": 10259,
+  "better": 2481,
+  "same": 394,
+  "worse": 245
+}
