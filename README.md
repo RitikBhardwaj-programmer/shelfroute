@@ -19,7 +19,7 @@ A Farmer Producer Organisation (FPO) with a harvested lot must pick a market tod
 - The first screen is in Hindi, with one speak button, crates instead of tonnes, price per kilo and one answer read aloud. "More details" shows the full table and assumptions.
 - Hands-free conversation: it asks for a missing district or crate count, listens again after each reply, keeps context for follow-ups, and stops on "bas" or silence.
 - Voice uses the browser's speech features (best in Chrome). Questions are understood by built-in rules, or by Gemini on Vertex AI when the server runs on Google Cloud.
-- Open questions ("why that market?") go to Gemini with the calculated figures. A reply that states a figure not in them is thrown away.
+- Open questions ("why that market?") go to Gemini with the calculated figures. A reply that states a figure of 100 or more that is not in them is thrown away.
 - To understand a question, Gemini only extracts place, quantity and day. Every price and rupee figure comes from the ranking code, so the model cannot invent one.
 - With Gemini on, the question text is sent to Google. The server stores nothing and limits requests per day.
 - One crate is assumed to be 25 kg.
